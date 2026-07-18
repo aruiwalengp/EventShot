@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EVENT SHOT — Photo Tagger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{--ink:#131313;--paper:#fff;--tape:#1a1a1a;--safety:#ffc400;--gray:#6b6b6b;--bg:#efece6}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{font-family:'IBM Plex Mono',monospace;background:var(--bg);color:var(--ink);display:flex;justify-content:center}
+  .app{width:100%;max-width:480px;min-height:100dvh;display:flex;flex-direction:column}
+  .stripe{height:10px;background:repeating-linear-gradient(90deg,var(--ink) 0 3px,transparent 3px 5px,var(--ink) 5px 11px,transparent 11px 13px,var(--ink) 13px 15px,transparent 15px 21px)}
+  header{padding:18px 18px 10px}
+  .brand{font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:30px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+  .brand small{display:block;font-weight:400;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;color:var(--gray);margin-top:4px;text-transform:uppercase}
+  .card{background:var(--paper);border:1.5px solid var(--ink);margin:10px 18px 0;padding:16px}
+  .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gray);margin-bottom:8px}
+  input[type=text]{width:100%;border:1.5px solid var(--ink);background:var(--paper);font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:600;padding:12px;outline:none;text-transform:uppercase}
+  input[type=text]:focus{box-shadow:4px 4px 0 var(--safety)}
+  .tape{margin-top:14px;background:var(--tape);color:#fff;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:600;letter-spacing:.08em;overflow-wrap:anywhere;box-shadow:inset 0 2px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.5)}
+  .bigbtn{display:block;text-align:center;margin:16px 18px 0;background:var(--safety);border:2px solid var(--ink);box-shadow:5px 5px 0 var(--ink);font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:26px;letter-spacing:.06em;text-transform:uppercase;padding:20px;width:calc(100% - 36px);cursor:pointer;transition:transform .06s,box-shadow .06s}
+  .bigbtn:active{transform:translate(4px,4px);box-shadow:1px 1px 0 var(--ink)}
+  .bigbtn:disabled{opacity:.4;cursor:not-allowed}
+  .count{padding:16px 18px 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--gray)}
+  .count b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 18px 18px}
+  .ph{background:var(--paper);border:1.5px solid var(--ink)}
+  .ph img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
+  .ph .fn{font-size:10px;padding:6px;overflow-wrap:anywhere;border-top:1.5px solid var(--ink)}
+  .zipbtn{margin:0 18px 24px;background:var(--ink);color:#fff;border:2px solid var(--ink);font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:20px;letter-spacing:.06em;text-transform:uppercase;padding:14px;width:calc(100% - 36px);cursor:pointer}
+  .zipbtn:disabled{opacity:.35;cursor:not-allowed}
+  .empty{margin:20px 18px;padding:24px;border:1.5px dashed var(--gray);color:var(--gray);font-size:13px;text-align:center;line-height:1.6}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:var(--tape);color:#fff;padding:10px 18px;border-radius:6px;font-size:12px;letter-spacing:.08em;opacity:0;transition:all .25s;pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;z-index:99}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---- LIVE CAMERA ---- */
+  .cam{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column}
+  .cam.on{display:flex}
+  .cam video{flex:1;width:100%;object-fit:cover;background:#000}
+  .cam .topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px;z-index:2}
+  .cam .evtag{background:var(--tape);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:.08em;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cam .shotn{background:var(--safety);color:var(--ink);border:2px solid var(--ink);padding:6px 12px;border-radius:6px;font-size:13px;font-weight:600}
+  .cam .bottombar{position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:22px 26px calc(22px + env(safe-area-inset-bottom));z-index:2}
+  .shutter{width:82px;height:82px;border-radius:50%;background:var(--safety);border:5px solid #fff;box-shadow:0 0 0 3px var(--ink);cursor:pointer}
+  .shutter:active{transform:scale(.92)}
+  .camdone{background:rgba(255,255,255,.92);border:2px solid var(--ink);font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:18px;letter-spacing:.06em;text-transform:uppercase;padding:12px 18px;cursor:pointer}
+  .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
+  .flash.go{animation:fl .18s ease}
+  @keyframes fl{0%{opacity:.9}100%{opacity:0}}
+  .spacer{width:82px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stripe"></div>
+  <header><div class="brand">Event Shot<small>tag every photo · trace any event</small></div></header>
+
+  <div class="card">
+    <div class="lbl">Event name</div>
+    <input type="text" id="evName" placeholder="E.G. HAC AUDIT" autocomplete="off">
+    <div class="tape" id="preview">FILES → TYPE EVENT NAME FIRST</div>
+  </div>
+
+  <button class="bigbtn" id="btnOpen" disabled>📷 Open Camera</button>
+
+  <div class="count" id="count" hidden>Saved this session: <b id="n">0</b> photo(s)</div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">No photos yet.<br>Type event name → OPEN CAMERA → keep tapping the shutter.<br>Every shot auto-saves to Downloads, renamed with the event.</div>
+
+  <button class="zipbtn" id="btnZip" disabled>⬇ Download all as folder (ZIP)</button>
+</div>
+
+<!-- Live camera overlay -->
+<div class="cam" id="camUI">
+  <div class="topbar">
+    <div class="evtag" id="evtag">EVENT</div>
+    <div class="shotn" id="shotn">0 saved</div>
+  </div>
+  <video id="vid" autoplay playsinline muted></video>
+  <div class="flash" id="flash"></div>
+  <div class="bottombar">
+    <button class="camdone" id="btnDone">✓ Done</button>
+    <button class="shutter" id="btnShot" aria-label="Take photo"></button>
+    <div class="spacer"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const evName=$('evName'),preview=$('preview'),btnOpen=$('btnOpen'),
+        grid=$('grid'),empty=$('empty'),countBox=$('count'),nEl=$('n'),
+        btnZip=$('btnZip'),toast=$('toast'),
+        camUI=$('camUI'),vid=$('vid'),btnShot=$('btnShot'),btnDone=$('btnDone'),
+        evtag=$('evtag'),shotn=$('shotn'),flash=$('flash');
+  const photos=[];
+  let stream=null, imgCap=null, evSaved=0;
+
+  function clean(s){return s.trim().toUpperCase().replace(/[^A-Z0-9\u0900-\u097F ]+/g,'').replace(/\s+/g,'_');}
+  function stamp(){const d=new Date(),p=x=>String(x).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());}
+  function refresh(){
+    const ok=clean(evName.value).length>0;
+    btnOpen.disabled=!ok;
+    const d=new Date(),p=x=>String(x).padStart(2,'0');
+    preview.textContent=ok?('FILES → '+clean(evName.value)+'_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_[TIME].jpg'):'FILES → TYPE EVENT NAME FIRST';
+  }
+  evName.addEventListener('input',refresh);
+
+  function showToast(m){toast.textContent=m;toast.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>toast.classList.remove('show'),2200);}
+
+  function saveBlob(blob,filename){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=filename;
+    document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},5000);
+  }
+
+  async function openCam(){
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({
+        video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}},
+        audio:false
+      });
+    }catch(e){
+      showToast('Camera blocked: '+e.name+' — allow camera permission');
+      return;
+    }
+    vid.srcObject=stream;
+    try{
+      const track=stream.getVideoTracks()[0];
+      if(window.ImageCapture) imgCap=new ImageCapture(track);
+    }catch(e){imgCap=null;}
+    evSaved=0;
+    evtag.textContent=clean(evName.value);
+    shotn.textContent='0 saved';
+    camUI.classList.add('on');
+  }
+
+  function closeCam(){
+    camUI.classList.remove('on');
+    if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+    imgCap=null;
+    showToast(evSaved+' photo(s) saved to Downloads');
+  }
+
+  async function grabBlob(){
+    // Full-resolution photo where supported, else video-frame capture
+    if(imgCap && imgCap.takePhoto){
+      try{ return await imgCap.takePhoto(); }catch(e){}
+    }
+    const c=document.createElement('canvas');
+    c.width=vid.videoWidth; c.height=vid.videoHeight;
+    c.getContext('2d').drawImage(vid,0,0);
+    return await new Promise(res=>c.toBlob(res,'image/jpeg',0.92));
+  }
+
+  let busy=false;
+  async function shoot(){
+    if(busy||!stream)return;
+    busy=true;
+    flash.classList.remove('go');void flash.offsetWidth;flash.classList.add('go');
+    if(navigator.vibrate)navigator.vibrate(30);
+    try{
+      const blob=await grabBlob();
+      const ev=clean(evName.value)||'EVENT';
+      const fname=ev+'_'+stamp()+'.jpg';
+      saveBlob(blob,fname);                 // auto-save in background
+      const url=URL.createObjectURL(blob);
+      photos.push({name:fname,blob,url,event:ev});
+      evSaved++; shotn.textContent=evSaved+' saved';
+      const card=document.createElement('div');
+      card.className='ph';
+      card.innerHTML='<img alt=""><div class="fn"></div>';
+      card.querySelector('img').src=url;
+      card.querySelector('.fn').textContent=fname;
+      grid.prepend(card);
+      empty.hidden=true;countBox.hidden=false;
+      nEl.textContent=photos.length;btnZip.disabled=false;
+    }catch(e){
+      showToast('Shot failed: '+e.message);
+    }
+    busy=false;
+  }
+
+  btnOpen.addEventListener('click',openCam);
+  btnShot.addEventListener('click',shoot);
+  btnDone.addEventListener('click',closeCam);
+
+  btnZip.addEventListener('click',async()=>{
+    if(!photos.length)return;
+    btnZip.disabled=true;btnZip.textContent='Packing…';
+    try{
+      const zip=new JSZip();
+      photos.forEach(p=>zip.folder(p.event).file(p.name,p.blob));
+      const events=[...new Set(photos.map(p=>p.event))];
+      const blob=await zip.generateAsync({type:'blob'});
+      saveBlob(blob,(events.length===1?events[0]:'EVENT_PHOTOS')+'.zip');
+      showToast('ZIP ready — extract to get the event folder');
+    }catch(e){showToast('ZIP failed: '+e.message);}
+    btnZip.disabled=false;btnZip.textContent='⬇ Download all as folder (ZIP)';
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
